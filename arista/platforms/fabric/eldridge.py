@@ -76,12 +76,14 @@ class Eldridge(DenaliFabric):
    def createStandbyFansForChip(self, chip, begin, end):
       for i, slotId in enumerate(incrange(begin, end)):
          led = self.gpio2.addGpioLed('fanFault%d' % slotId)
-         chip.addFan(FanDesc(fanId=i * 2 + 1, position=FanPosition.INLET,
-                             airflow=Airflow.EXHAUST,
-                             namespaceFn=self.getRelativeSlotId), led=led)
-         chip.addFan(FanDesc(fanId=i * 2 + 2, position=FanPosition.OUTLET,
-                             airflow=Airflow.EXHAUST,
-                             namespaceFn=self.getRelativeSlotId), led=led)
+         for offset, pos in enumerate([FanPosition.INLET, FanPosition.OUTLET],
+                                      start=1):
+            fanId = i * 2 + offset
+            logicalFanId = (slotId - 1) * 2 + offset
+            chip.addFan( FanDesc( fanId=fanId,
+                                  name=f'fan%(namespaceId)s{logicalFanId}',
+                                  position=pos, airflow=Airflow.EXHAUST,
+                                  namespaceFn=self.getRelativeSlotId, ), led=led)
 
    def createStandbyFans(self):
       chip1 = self.pca.newComponent(Max31790, self.pca.i2cAddr(0x2d),

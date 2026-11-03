@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 from ....tests.testing import mock, unittest
 
+from ..api import RpcLinecardApi
 from ..api import RpcSupervisorApi
 from ..context import ClientContext
 from ....components.denali.card import DenaliLinecardBase, DenaliLinecardSlot
@@ -12,6 +13,7 @@ from ....core.card import CardSlot
 from ....core.component import Priority
 from ....core.linecard import Linecard
 from ....core.tests.helpers import getPlatformSkus
+from ....core.tests.mockchassis import MockLinecard
 from ....core.tests.mockchassis import MockSupervisor
 
 class FakeProcess():
@@ -54,6 +56,13 @@ class FakeReloadCauseManager():
 class ClientTest(unittest.IsolatedAsyncioTestCase):
    def _newApi(self, platform=None, senderSlotId=None):
       api = RpcSupervisorApi(platform)
+      ipaddr = ('127.0.0.1' if senderSlotId is None else
+                f'127.100.{senderSlotId}.1')
+      ctx = ClientContext((ipaddr, '43000'))
+      return api, ctx
+
+   def _newLinecardApi(self, platform=None, senderSlotId=None):
+      api = RpcLinecardApi(platform)
       ipaddr = ('127.0.0.1' if senderSlotId is None else
                 f'127.100.{senderSlotId}.1')
       ctx = ClientContext((ipaddr, '43000'))
@@ -153,6 +162,13 @@ class ClientTest(unittest.IsolatedAsyncioTestCase):
          self.assertIn('reports', result)
          self.assertIn('providers', result['reports'][0])
          self.assertIn('causes', result['reports'][0]['providers'][0])
+
+   async def testlinecardUptimeGet(self):
+      card = MockLinecard()
+      api, ctx = self._newLinecardApi(platform=card,
+                                    senderSlotId=1)
+      result = await api.linecardUptimeGet(ctx)
+      self.assertIn('detail', result)
 
 if __name__ == '__main__':
    unittest.main()

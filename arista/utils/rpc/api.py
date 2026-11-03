@@ -268,3 +268,13 @@ class RpcLinecardApi(RpcApi):
          }, f, indent=4, separators=(',', ': '))
       self.tasks.append(asyncio.create_task(self._doSelfReboot()))
       return {'status': True, 'detail': 'Reboot started'}
+
+   @registerSupToLinecardMethod
+   async def linecardUptimeGet(self):
+      """Return the uptime of the linecard"""
+      try:
+         allArgs = ['-p']
+         result = await self._runCommand('uptime', *allArgs)
+         return { 'status' : result.get('status'), 'detail': result.get('detail') }
+      except: # pylint: disable=bare-except
+         return { 'status' : False, 'detail' : 'Failed to run uptime command' }

@@ -2,11 +2,12 @@
 
 import subprocess
 import time
-import datetime
 
 try:
+   from arista.core.config import Config
    from arista.core.onie import OnieEeprom
    from arista.libs.ping import ping
+   from arista.utils.rpc.client import RpcClient
    from arista.utils.rpc.helper import RpcClientSource, getGlobalRpcClient
    from arista.utils.sonic_platform.component import Component
    from arista.utils.sonic_platform.fan import Fan
@@ -187,7 +188,6 @@ class LinecardModule(Module):
    def __init__(self, parent, sku):
       super().__init__(parent, sku)
       self._midplane_reachable = False
-      self._last_midplane_ping = datetime.datetime.min
 
    def get_name(self):
       return '%s%s' % (self.MODULE_TYPE_LINE, self._sku.getRelativeSlotId())
@@ -196,19 +196,20 @@ class LinecardModule(Module):
       return self.MODULE_TYPE_LINE
 
    def _is_warm(self):
-      # For LC we'll use the midplane being reachable to indicate the LC is in an
-      # operational state. This is to correct a discrepancy seen in issue806
+      # For LC we'll check status via the midplane network
       return self.is_midplane_reachable()
 
    def is_midplane_reachable(self):
       if not self.get_presence() or not self._sku.poweredOn():
          self._midplane_reachable = False
       else:
-         now = datetime.datetime.now()
-         time_elapsed = now - self._last_midplane_ping
-         if time_elapsed > datetime.timedelta(seconds=self.PING_LC_CACHE_TIMEOUT):
-            self._midplane_reachable = ping(self.get_midplane_ip())
-            self._last_midplane_ping = now
+         client = RpcClient(Config().api_rpc_lcx.format(self._sku.getSlotId()),
+                            Config().api_rpc_port)
+         try:
+            client.linecardUptimeGet()
+            self._midplane_reachable = True
+         except: # pylint: disable=bare-except
+            self._midplane_reachable = False
       return self._midplane_reachable
 
    def get_all_asics(self):

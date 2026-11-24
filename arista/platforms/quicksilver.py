@@ -174,8 +174,8 @@ class QuicksilverBase(FixedSystem):
          ports=self.PORTS.getSfps(),
          addr=0xA900,
          bus=88,
-         ledAddr=0x6900,
-         ledAddrOffsetFn=lambda x: 0x40,
+         ledAddr=0x6f80,
+         ledAddrOffsetFn=lambda x: 0x10,
          # no interrupts
       )
 

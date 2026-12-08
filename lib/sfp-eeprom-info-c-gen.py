@@ -90,7 +90,20 @@ class SfpEepromGenerator():
    def compute(self):
       sys.path.insert(0, '..')
       import arista.core.fixed
+      from arista.core import utils
       from arista.core.platform_loader import platform_loader
+
+      from arista.libs import i2c
+
+      # The tables only depend on the static platform definitions. Platform
+      # constructors may still look at the host (CPU DPM rail variants), so
+      # force simulation and hide the host's I2C buses. The output must not
+      # depend on the machine running the build, on /etc/sonic existing, or on
+      # which i2c devices it has (an ACPI client such as i2c-PIXA3854:00 made
+      # int() fail in getKernelI2cBuses).
+      utils.simulation = True
+      utils.SMBus = type('SMBus', (utils.NoopObj,), {})
+      i2c.getKernelI2cBuses = lambda force=False: {}
 
       for cls in platform_loader.all_platforms():
          if not issubclass(cls, arista.core.fixed.FixedSystem):

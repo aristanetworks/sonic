@@ -4,6 +4,7 @@
 #define VERSION 1.0
 
 #include <assert.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -165,20 +166,31 @@ static struct i2c_bus *load_i2c_adapters() {
    assert(dp && "failed to list available i2c-adapters");
 
    while ((ep = readdir (dp)) && idx < NUM_BUS_MAX - 1) {
-      if (strncmp(ep->d_name, "i2c-", 4)) {
+      char *end;
+      unsigned long id;
+
+      /* Adapters are i2c-<N>. Other entries such as ACPI enumerated clients
+       * (i2c-PIXA3854:00) share the prefix but are not adapters. */
+      if (strncmp(ep->d_name, "i2c-", 4) || !isdigit((unsigned char)ep->d_name[4])) {
+         DBGF("unexpected bus name %s\n", ep->d_name);
+         continue;
+      }
+      id = strtoul(ep->d_name + 4, &end, 10);
+      if (*end != '\0' || id >= BUS_INVALID) {
          DBGF("unexpected bus name %s\n", ep->d_name);
          continue;
       }
       bus = &buses[idx];
-      if (!read_adapter_name(ep->d_name, bus->name, sizeof(bus->name))) {
+      if (read_adapter_name(ep->d_name, bus->name, sizeof(bus->name)) <= 0) {
          DBGF("failed to read adapter name for %s\n", ep->d_name);
          continue;
       }
-      bus->id = atoi(ep->d_name + 4);
+      bus->id = id;
       idx++;
    }
 
-   bus->id = BUS_INVALID;
+   closedir(dp);
+   buses[idx].id = BUS_INVALID;
 
    return buses;
 }
